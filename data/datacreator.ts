@@ -20,7 +20,7 @@ import { QuantityModel } from '../models/quantity'
 import { RecycleModel } from '../models/recycle'
 import { SecurityAnswerModel } from '../models/securityAnswer'
 import { SecurityQuestionModel } from '../models/securityQuestion'
-import { UserModel } from '../models/user'
+import { UserModel, setPasswordPolicyEnforcement } from '../models/user'
 import { WalletModel } from '../models/wallet'
 import { type Product } from './types'
 import logger from '../lib/logger'
@@ -185,6 +185,13 @@ async function createChallenges () {
 async function createUsers () {
   const users = await loadStaticUserData()
 
+  // FIX (Finding 14 - Weak Password Policy): the application's own seed data ships
+  // several intentionally weak/legacy passwords on purpose (for other, unrelated
+  // challenges). The new server-side minimum-length policy must not break seeding of
+  // this historical demo data; it is disabled for this one bulk-insert only and
+  // restored immediately after, so every real user-initiated registration or
+  // password change is still fully enforced.
+  setPasswordPolicyEnforcement(false)
   await Promise.all(
     users.map(async ({ username, email, password, customDomain, key, role, deletedFlag, profileImage, securityQuestion, feedback, address, card, totpSecret, passkeys, lastLoginIp = '' }) => {
       try {
@@ -211,6 +218,7 @@ async function createUsers () {
       }
     })
   )
+  setPasswordPolicyEnforcement(true)
 }
 
 async function createWallet () {

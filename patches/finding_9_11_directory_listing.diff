@@ -1,0 +1,30 @@
+diff --git a/server.ts b/server.ts
+index ef5d8a9..4fd39a5 100644
+--- a/server.ts
++++ b/server.ts
+@@ -288,8 +288,10 @@ function configureApp (app: ReturnType<typeof express>, seq: typeof sequelize) {
+   })
+ 
+   // vuln-code-snippet start directoryListingChallenge accessLogDisclosureChallenge
+-  /* /ftp directory browsing and file download */ // vuln-code-snippet neutral-line directoryListingChallenge
+-  app.use('/ftp', serveIndexMiddleware, serveIndex('ftp', { icons: true })) // vuln-code-snippet vuln-line directoryListingChallenge
++  /* /ftp file download only - directory browsing disabled (Finding 9) */ // vuln-code-snippet neutral-line directoryListingChallenge
++  // FIX (Finding 9 - Directory Listing /ftp): the serveIndex listing middleware has been
++  // removed. Only an exact, known file name can be requested through servePublicFiles();
++  // an attacker can no longer enumerate the folder's contents by browsing /ftp.
+   app.use('/ftp(?!/quarantine)/:file', servePublicFiles()) // vuln-code-snippet vuln-line directoryListingChallenge
+   app.use('/ftp/quarantine/:file', serveQuarantineFiles()) // vuln-code-snippet neutral-line directoryListingChallenge
+ 
+@@ -300,8 +302,10 @@ function configureApp (app: ReturnType<typeof express>, seq: typeof sequelize) {
+   app.use('/encryptionkeys', serveIndexMiddleware, serveIndex('encryptionkeys', { icons: true, view: 'details' }))
+   app.use('/encryptionkeys/:file', serveKeyFiles())
+ 
+-  /* /logs directory browsing */ // vuln-code-snippet neutral-line accessLogDisclosureChallenge
+-  app.use('/support/logs', serveIndexMiddleware, serveIndex('logs', { icons: true, view: 'details' })) // vuln-code-snippet vuln-line accessLogDisclosureChallenge
++  /* /logs file download only - directory browsing disabled (Finding 11) */ // vuln-code-snippet neutral-line accessLogDisclosureChallenge
++  // FIX (Finding 11 - Directory Listing /support/logs): the serveIndex listing middleware
++  // has been removed, same rationale as Finding 9. Log file names can no longer be
++  // discovered by browsing; only an exact, already-known file name can be fetched.
+   app.use('/support/logs', verify.accessControlChallenges()) // vuln-code-snippet hide-line
+   app.use('/support/logs/:file', serveLogFiles()) // vuln-code-snippet vuln-line accessLogDisclosureChallenge
+ 
