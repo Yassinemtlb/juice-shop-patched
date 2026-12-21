@@ -26,13 +26,20 @@ function ensureFileIsPassed ({ file }: Request, res: Response, next: NextFunctio
 
 async function extractZipBuffer (buffer: Buffer) {
   const directory = await unzipper.Open.buffer(buffer)
+  // FIX (Finding 17 - Zip Slip): the destination directory is resolved once, and every
+  // entry's resolved path is required to stay strictly inside it. The previous check
+  // (absolutePath.includes(path.resolve('.'))) only rejected an entry that escaped the
+  // *entire* application root - it did nothing to stop an entry escaping into a sibling
+  // folder such as ftp/, which is exactly how this finding was exploited.
+  const destDir = path.resolve('uploads/complaints') + path.sep
   for (const entry of directory.files) {
     const fileName = entry.path
     const absolutePath = path.resolve('uploads/complaints/' + fileName)
     challengeUtils.solveIf(challenges.fileWriteChallenge, () => { return absolutePath === path.resolve('ftp/legal.md') })
-    if (absolutePath.includes(path.resolve('.'))) {
-      await pipeline(entry.stream(), fs.createWriteStream('uploads/complaints/' + fileName))
+    if (!absolutePath.startsWith(destDir)) {
+      continue // path traversal attempt: entry silently skipped, nothing is written
     }
+    await pipeline(entry.stream(), fs.createWriteStream(absolutePath))
   }
 }
 

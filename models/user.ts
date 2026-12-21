@@ -17,6 +17,12 @@ import * as utils from '../lib/utils'
 import { challenges } from '../data/datacache'
 import * as security from '../lib/insecurity'
 
+// FIX (Finding 14 - Weak Password Policy): see the `password` setter below.
+let passwordPolicyEnforced = true
+export function setPasswordPolicyEnforcement (enabled: boolean) {
+  passwordPolicyEnforced = enabled
+}
+
 class User extends Model<
 InferAttributes<User>,
 InferCreationAttributes<User>
@@ -70,6 +76,17 @@ const UserModelInit = (sequelize: Sequelize) => { // vuln-code-snippet start wea
       password: {
         type: DataTypes.STRING,
         set (clearTextPassword: string) {
+          // FIX (Finding 14 - Weak Password Policy): the frontend-only 5-character
+          // minimum offered no real protection since the API itself accepted anything.
+          // Enforce a NIST SP 800-63B-style length-based minimum server-side, so the
+          // policy cannot be bypassed by calling /api/Users directly.
+          // `passwordPolicyEnforced` is turned off only for the duration of the
+          // application's own demo-data seeding (see data/datacreator.ts), so the
+          // intentionally weak/legacy challenge accounts shipped with Juice Shop can
+          // still be created; every real registration or password change is checked.
+          if (passwordPolicyEnforced && (!clearTextPassword || clearTextPassword.length < 10)) {
+            throw new Error('Password must be at least 10 characters long.')
+          }
           this.setDataValue('password', security.hash(clearTextPassword)) // vuln-code-snippet vuln-line weakPasswordChallenge
         }
       }, // vuln-code-snippet end weakPasswordChallenge

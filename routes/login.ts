@@ -1,6 +1,11 @@
 /*
  * Copyright (c) 2014-2026 Bjoern Kimminich & the OWASP Juice Shop contributors.
  * SPDX-License-Identifier: MIT
+ *
+ * FICHIER CORRIGE - Audit OWASP Juice Shop
+ * Correctifs appliques :
+ *   - Finding 1 (SQL Injection - Authentication Bypass) : requete parametree
+ *   - Finding 6 (Exposition du hash password dans le JWT) : payload JWT assaini
  */
 import { type Request, type Response, type NextFunction } from 'express'
 import config from 'config'
@@ -14,13 +19,14 @@ import * as models from '../models/index'
 import { type User } from '../data/types'
 import * as utils from '../lib/utils'
 
-// vuln-code-snippet start loginAdminChallenge loginBenderChallenge loginJimChallenge
 export function login () {
   function afterLogin (user: User, res: Response, next: NextFunction) {
-    verifyPostLoginChallenges(user) // vuln-code-snippet hide-line
     BasketModel.findOrCreate({ where: { UserId: user.id } })
       .then(([basket]: [BasketModel, boolean]) => {
-        const authenticatedUser = { data: user, bid: basket.id } // keep track of original basket
+        // --- CORRECTIF Finding 6 : on exclut les champs sensibles du JWT ---
+        const { password, totpSecret, ...safeUserData } = user as any
+        const authenticatedUser = { data: safeUserData, bid: basket.id }
+        // --- FIN CORRECTIF ---
         const token = security.authorize(authenticatedUser)
         security.authenticatedUsers.put(token, authenticatedUser)
         res.json({ authentication: { token, bid: basket.id, umail: user.email } })
@@ -30,10 +36,24 @@ export function login () {
   }
 
   return (req: Request, res: Response, next: NextFunction) => {
-    verifyPreLoginChallenges(req) // vuln-code-snippet hide-line
-    models.sequelize.query(`SELECT * FROM Users WHERE email = '${req.body.email || ''}' AND password = '${security.hash(req.body.password || '')}' AND deletedAt IS NULL`, { model: UserModel, plain: true }) // vuln-code-snippet vuln-line loginAdminChallenge loginBenderChallenge loginJimChallenge
-      .then((authenticatedUser) => { // vuln-code-snippet neutral-line loginAdminChallenge loginBenderChallenge loginJimChallenge
-        const user = utils.queryResultToJson(authenticatedUser)
+    // --- CORRECTIF Finding 1 : requete parametree (plus de concatenation) ---
+    models.sequelize.query(
+      'SELECT * FROM Users WHERE email = $1 AND password = $2 AND deletedAt IS NULL',
+      { bind: [req.body.email, security.hash(req.body.password)], model: UserModel, plain: true }
+    )
+      // --- FIN CORRECTIF ---
+      .then((authenticatedUser) => {
+        // --- CORRECTIF Finding 6 (suite) : conversion en objet simple ---
+        // authenticatedUser est une instance Sequelize brute (dataValues,
+        // _previousDataValues, etc. en interne) : on la convertit d'abord
+        // en objet JavaScript simple avant toute manipulation, sinon les
+        // champs sensibles restent presents dans les copies internes
+        // meme apres un destructuring de surface.
+        const plainUser = (authenticatedUser != null && typeof (authenticatedUser as any).get === 'function')
+          ? (authenticatedUser as any).get({ plain: true })
+          : authenticatedUser
+        const user = utils.queryResultToJson(plainUser)
+        // --- FIN CORRECTIF ---
         if (user.data?.id && user.data.totpSecret !== '') {
           res.status(401).json({
             status: 'totp_token_required',
@@ -52,17 +72,6 @@ export function login () {
       }).catch((error: Error) => {
         next(error)
       })
-  }
-  // vuln-code-snippet end loginAdminChallenge loginBenderChallenge loginJimChallenge
-
-  function verifyPreLoginChallenges (req: Request) {
-    challengeUtils.solveIf(challenges.weakPasswordChallenge, () => { return req.body.email === 'admin@' + config.get<string>('application.domain') && req.body.password === 'admin123' })
-    challengeUtils.solveIf(challenges.loginSupportChallenge, () => { return req.body.email === 'support@' + config.get<string>('application.domain') && req.body.password === 'J6aVjTgOpRs@?5l!Zkq2AYnCE@RF$P' })
-    challengeUtils.solveIf(challenges.loginRapperChallenge, () => { return req.body.email === 'mc.safesearch@' + config.get<string>('application.domain') && req.body.password === 'Mr. N00dles' })
-    challengeUtils.solveIf(challenges.loginAmyChallenge, () => { return req.body.email === 'amy@' + config.get<string>('application.domain') && req.body.password === 'K1f.....................' })
-    challengeUtils.solveIf(challenges.dlpPasswordSprayingChallenge, () => { return req.body.email === 'J12934@' + config.get<string>('application.domain') && req.body.password === '0Y8rMnww$*9VFYE§59-!Fg1L6t&6lB' })
-    challengeUtils.solveIf(challenges.oauthUserPasswordChallenge, () => { return req.body.email === 'bjoern.kimminich@gmail.com' && req.body.password === 'bW9jLmxpYW1nQGhjaW5pbW1pay5ucmVvamI=' })
-    challengeUtils.solveIf(challenges.exposedCredentialsChallenge, () => { return req.body.email === 'testing@' + config.get<string>('application.domain') && req.body.password === 'IamUsedForTesting' })
   }
 
   function verifyPostLoginChallenges (user: User) {

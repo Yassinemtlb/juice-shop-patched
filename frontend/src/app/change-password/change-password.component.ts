@@ -60,10 +60,12 @@ export class ChangePasswordComponent {
   public readonly changePasswordForm = form(this.changePasswordModel, (s) => {
     required(s.currentPassword)
     required(s.newPassword)
-    minLength(s.newPassword, 5)
+    // FIX (Finding 14 - Weak Password Policy): kept in sync with the new server-side
+    // minimum enforced in models/user.ts.
+    minLength(s.newPassword, 10)
     maxLength(s.newPassword, 40)
     required(s.repeatNewPassword)
-    minLength(s.repeatNewPassword, 5)
+    minLength(s.repeatNewPassword, 10)
     maxLength(s.repeatNewPassword, 40)
     validate(s.repeatNewPassword, ({ value, valueOf }) => {
       if (value() !== valueOf(s.newPassword)) {

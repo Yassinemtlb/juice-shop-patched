@@ -61,7 +61,10 @@ export class RegisterComponent implements OnInit {
     required(s.email)
     email(s.email)
     required(s.password)
-    minLength(s.password, 5)
+    // FIX (Finding 14 - Weak Password Policy): raised to match the new server-side
+    // minimum (models/user.ts) so the user gets immediate feedback instead of a
+    // generic 500 error from the API.
+    minLength(s.password, 10)
     maxLength(s.password, 40)
     required(s.repeatPassword)
     validate(s.repeatPassword, ({ value, valueOf }) => {
