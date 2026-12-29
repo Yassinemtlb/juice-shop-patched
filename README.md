@@ -12,7 +12,7 @@ Ce dépôt contient l'application corrigée, le rapport d'audit, une vidéo de d
 | Fichier | Contenu |
 |---|---|
 | [`Rapport_Audit_JuiceShop_FINAL.pdf`](Rapport_Audit_JuiceShop_FINAL.pdf) | Rapport d'audit complet |
-| [`demonstration_juiceshop.mp4`](demonstration_juiceshop.mp4) | Démonstration vidéo |
+| [`demonstration_juiceshop.mp4`](https://github.com/Yassinemtlb/juice-shop-patched/releases/download/v1.0/demonstration_juiceshop.mp4) | Démonstration vidéo |
 | [`verify_fixes.py`](verify_fixes.py) | Script de vérification des correctifs |
 | [`forged_token.txt`](forged_token.txt) | JWT forgé, preuve de concept du finding 16 |
 
